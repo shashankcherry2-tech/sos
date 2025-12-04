@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SOS </title>
+    <link rel="stylesheet" href="sos.css">
+</head>
+<body>
+    <div class="container">
+        <h1>ⓧ  ⓞ  ⓧ </h1>
+        <div id="game-board" class="game-board">
+            </div>
+        <p id="game-message">𝑷𝒍𝒂𝒚𝒆𝒓 𝑿'𝒔 𝑻𝒖𝒓𝒏</p>
+        <button id="reset-button">𝑹𝒆𝒔𝒕𝒂𝒓𝒕 𝑮𝒂𝒎𝒆</button>
+        </div>
+    <script src="sos.js"></script>
+</body>
+</html>
+
+body {
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    margin: 0;
+    background-color: rgb(73, 153, 153);
+    color: white;
+    text-align: center;
+}
+
+.container {
+    padding: 20px;
+}
+
+/* Game Board Styling for Responsiveness */
+.game-board {
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    /* Mobile-first approach: Use vw for size */
+    width: 90vw; 
+    max-width: 300px; /* Max size for larger screens */
+    height: 90vw; 
+    max-height: 300px;
+    margin: 20px auto;
+    background-color: #333; 
+    border: 5px solid #61dafb;
+    padding:5px;
+    border-radius: 20px ;
+    box-shadow: 0px 0px 30px rgb(115, 147, 153);
+}
+
+.cell {
+    /* Make cells square by setting equal height/width (or using aspect-ratio if supported) */
+    width: 100%;
+    height: 100%;
+    border: 2px solid #1d959e;
+    border-radius: 10px 10px 10px;
+    display:flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 4em; /* Large font size for visibility on mobile */
+    cursor: pointer;
+    transition: background-color 0.2s;
+    user-select: none; /* Prevents text selection on tap */
+}
+
+.cell:hover:not([data-player]) {
+    background-color: #434141;
+}
+
+/* Specific border removal for classic look */
+.game-board > .cell:nth-child(3n) { border-right: none; }
+.game-board > .cell:nth-child(3n + 1) { border-left: none; }
+.game-board > .cell:nth-child(n):nth-child(-n+3) { border-top: none; }
+.game-board > .cell:nth-child(n+7) { border-bottom: none; }
+
+
+/* Text Styles */
+h1 {
+    color: #0f1011;
+}
+
+#game-message {
+    font-size: 1.5em;
+    margin: 19px 0;
+    min-height: 1.5em; /* Keep layout stable */
+    color: #121212;
+}
+
+/* Reset Button Style */
+#reset-button {
+    padding: 10px 20px;
+    font-size: 1.2em;
+    cursor: pointer;
+    border: none;
+    border-radius: 5px;
+   background-color: #3d4041;
+    color: #e5e7ec;
+    transition: background-color 0.2s;
+}
+
+#reset-button:hover {
+    background-color: rgb(40, 108, 108);
+   
+}
+
+/* Winner styling (optional) */
+.winning-cell {
+    background-color: #4CAF50 !important; /* Green highlight for winning cells */
+    color: white;
+}
+
+
+
+
+
+
+const gameBoard = document.getElementById('game-board');
+const messageElement = document.getElementById('game-message');
+const resetButton = document.getElementById('reset-button');
+const cells = [];
+const boardState = [
+    ['', '', ''],
+    ['', '', ''],
+    ['', '', '']
+];
+
+let currentPlayer = 'X';
+let isGameActive = true;
+
+// Define all possible winning combinations (indices of the boardState array)
+const winningCombos = [
+    // Rows
+    [[0, 0], [0, 1], [0, 2]],
+    [[1, 0], [1, 1], [1, 2]],
+    [[2, 0], [2, 1], [2, 2]],
+    // Columns
+    [[0, 0], [1, 0], [2, 0]],
+    [[0, 1], [1, 1], [2, 1]],
+    [[0, 2], [1, 2], [2, 2]],
+    // Diagonals
+    [[0, 0], [1, 1], [2, 2]],
+    [[0, 2], [1, 1], [2, 0]]
+];
+
+/**
+ * Initializes the game board by creating 9 cell elements.
+ */
+function createBoard() {
+    for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+            const cell = document.createElement('div');
+            cell.classList.add('cell');
+            cell.dataset.row = r;
+            cell.dataset.col = c;
+            cell.addEventListener('click', handleCellClick);
+            gameBoard.appendChild(cell);
+            cells.push(cell); // Store reference to the DOM element
+        }
+    }
+}
+
+/**
+ * Handles a player clicking on a cell.
+ * @param {Event} event - The click event.
+ */
+function handleCellClick(event) {
+    if (!isGameActive) return;
+
+    const cell = event.target;
+    const row = parseInt(cell.dataset.row);
+    const col = parseInt(cell.dataset.col);
+
+    // Check if the cell is already occupied
+    if (boardState[row][col] === '') {
+        // Update state and UI
+        boardState[row][col] = currentPlayer;
+        cell.textContent = currentPlayer;
+        cell.dataset.player = currentPlayer; // Optional: for CSS styling
+
+        // Check for win or draw
+        if (checkWin()) {
+            endGame(false);
+        } else if (checkDraw()) {
+            endGame(true);
+        } else {
+            // Switch turn
+            currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+            messageElement.textContent = `Player ${currentPlayer}'s Turn`;
+        }
+    }
+}
+
+/**
+ * Checks if the current player has won the game.
+ * @returns {boolean} True if the current player won, otherwise false.
+ */
+function checkWin() {
+    for (const combo of winningCombos) {
+        const [a, b, c] = combo;
+
+        // Check if all three cells in the combo have the current player's mark
+        if (boardState[a[0]][a[1]] === currentPlayer &&
+            boardState[b[0]][b[1]] === currentPlayer &&
+            boardState[c[0]][c[1]] === currentPlayer) {
+
+            // Highlight the winning cells
+            combo.forEach(([r, c]) => {
+                const cellIndex = r * 3 + c;
+                cells[cellIndex].classList.add('winning-cell');
+            });
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Checks if the game has ended in a draw (all cells filled, no winner).
+ * @returns {boolean} True if it's a draw, otherwise false.
+ */
+function checkDraw() {
+    // Check if every cell is filled
+    return boardState.flat().every(cell => cell !== '');
+}
+
+/**
+ * Ends the game and updates the message.
+ * @param {boolean} isDraw - True if the game is a draw.
+ */
+function endGame(isDraw) {
+    isGameActive = false;
+    if (isDraw) {
+        messageElement.textContent = "It's a Draw! 🤝";
+    } else {
+        messageElement.textContent = `YOU WON.... 🥳🤩 ${currentPlayer} `;
+    }
+}
+
+/**
+ * Resets the game state and board UI.
+ */
+function resetGame() {
+    // Reset state variables
+    currentPlayer = 'X';
+    isGameActive = true;
+    
+    // Clear the board state array
+    for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+            boardState[r][c] = '';
+        }
+    }
+
+    // Clear the UI and remove winning highlights
+    cells.forEach(cell => {
+        cell.textContent = '';
+        cell.classList.remove('winning-cell');
+
+    });
+
+    // Reset message
+    messageElement.textContent = `Player ${currentPlayer}'s Turn`;
+
+}
+
+// Set up event listener for the reset button
+resetButton.addEventListener('click', resetGame);
+
+
+// Initial game setup
+
+createBoard();
